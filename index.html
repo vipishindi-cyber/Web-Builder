@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LovableClone - AI Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+        body { font-family: 'Inter', sans-serif; background-color: #fcfcfc; color: #1a1a1a; }
+        .glass { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(10px); border-bottom: 1px solid #e5e7eb; }
+        .sidebar { border-right: 1px solid #e5e7eb; height: 100vh; transition: width 0.3s; }
+        .preview-container { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; height: 100%; box-shadow: 0 4px 12px rgba(0,0,0,0.03); }
+        .chat-bubble { max-width: 85%; border-radius: 16px; padding: 12px 16px; margin-bottom: 12px; }
+        .ai-bubble { background: #f3f4f6; color: #1f2937; border-bottom-left-radius: 4px; }
+        .user-bubble { background: #1a1a1a; color: white; border-bottom-right-radius: 4px; align-self: flex-end; }
+        .thought-process { font-style: italic; color: #6b7280; font-size: 0.85rem; border-left: 2px solid #e5e7eb; padding-left: 10px; margin-bottom: 10px; }
+        .code-block { background: #1e1e1e; color: #d4d4d4; padding: 12px; border-radius: 8px; font-family: monospace; font-size: 0.8rem; overflow-x: auto; margin-top: 10px; }
+        /* Scrollbar */
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #e5e7eb; border-radius: 10px; }
+    </style>
+</head>
+<body class="flex overflow-hidden">
+
+    <aside class="sidebar w-64 flex-shrink-0 flex flex-col bg-white">
+        <div class="p-4 font-semibold text-lg border-bottom flex items-center justify-between">
+            <span>Projects</span>
+            <button onclick="newProject()" class="text-sm bg-gray-100 p-1 px-2 rounded-md hover:bg-gray-200">+</button>
+        </div>
+        <div id="history-list" class="flex-grow overflow-y-auto p-2 space-y-1">
+            </div>
+    </aside>
+
+    <main class="flex-grow flex flex-col h-screen relative">
+        <header class="glass p-4 flex justify-between items-center z-10">
+            <div class="flex items-center gap-3">
+                <div class="w-8 h-8 bg-black rounded-lg flex items-center justify-center text-white">
+                    <i class="fa-solid fa-wand-magic-sparkles"></i>
+                </div>
+                <h1 class="font-medium">WebBuilder AI</h1>
+            </div>
+            <div class="flex gap-2">
+                <button onclick="copyCode()" class="px-3 py-1.5 text-sm border rounded-md hover:bg-gray-50"><i class="fa-regular fa-copy mr-1"></i> Copy Code</button>
+                <button onclick="toggleSettings()" class="px-3 py-1.5 text-sm bg-black text-white rounded-md hover:bg-gray-800"><i class="fa-solid fa-gear mr-1"></i> Settings</button>
+            </div>
+        </header>
+
+        <div class="flex flex-grow overflow-hidden">
+            <div class="w-1/3 flex flex-col border-right bg-white">
+                <div id="chat-messages" class="flex-grow overflow-y-auto p-4 flex flex-col">
+                    <div class="ai-bubble chat-bubble">
+                        Hello! Tell me what website you want to build today.
+                    </div>
+                </div>
+                <div class="p-4 border-t">
+                    <div class="relative">
+                        <textarea id="user-input" rows="2" class="w-full border rounded-xl p-3 pr-12 focus:outline-none focus:ring-1 focus:ring-black resize-none" placeholder="Build a landing page for a coffee shop..."></textarea>
+                        <button onclick="sendMessage()" class="absolute right-3 bottom-3 text-black hover:scale-110 transition-transform">
+                            <i class="fa-solid fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="w-2/3 p-4 bg-gray-50">
+                <div class="preview-container">
+                    <div class="bg-gray-100 p-2 border-b flex gap-2">
+                        <div class="w-3 h-3 rounded-full bg-red-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-yellow-400"></div>
+                        <div class="w-3 h-3 rounded-full bg-green-400"></div>
+                    </div>
+                    <iframe id="preview-iframe" class="w-full h-full bg-white"></iframe>
+                </div>
+            </div>
+        </div>
+
+        <div id="settings-modal" class="hidden absolute inset-0 bg-black/20 backdrop-blur-sm z-50 flex items-center justify-center">
+            <div class="bg-white p-6 rounded-2xl w-96 shadow-xl">
+                <h2 class="text-xl font-semibold mb-4">Configuration</h2>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">API Key</label>
+                        <input type="password" id="api-key" class="w-full border p-2 rounded-md mt-1" placeholder="sk-...">
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-gray-500 uppercase">Model</label>
+                        <select id="model-select" class="w-full border p-2 rounded-md mt-1">
+                            <option value="gpt-4o">GPT-4o</option>
+                            <option value="claude-3-5-sonnet">Claude 3.5 Sonnet</option>
+                            <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="mt-6 flex gap-2">
+                    <button onclick="saveSettings()" class="flex-grow bg-black text-white p-2 rounded-md">Save Changes</button>
+                    <button onclick="toggleSettings()" class="px-4 border rounded-md">Close</button>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let history = JSON.parse(localStorage.getItem('builder_history')) || [];
+        let currentCode = "";
+
+        // Initialize
+        window.onload = () => {
+            renderHistory();
+            loadSettings();
+        };
+
+        function toggleSettings() {
+            document.getElementById('settings-modal').classList.toggle('hidden');
+        }
+
+        function saveSettings() {
+            const settings = {
+                key: document.getElementById('api-key').value,
+                model: document.getElementById('model-select').value
+            };
+            localStorage.setItem('builder_settings', JSON.stringify(settings));
+            toggleSettings();
+        }
+
+        function loadSettings() {
+            const settings = JSON.parse(localStorage.getItem('builder_settings'));
+            if (settings) {
+                document.getElementById('api-key').value = settings.key;
+                document.getElementById('model-select').value = settings.model;
+            }
+        }
+
+        async function sendMessage() {
+            const input = document.getElementById('user-input');
+            const chatBox = document.getElementById('chat-messages');
+            const text = input.value.trim();
+            if (!text) return;
+
+            // Add User Message
+            addMessage(text, 'user');
+            input.value = '';
+
+            // Simulate AI "Thinking"
+            const aiMsgDiv = document.createElement('div');
+            aiMsgDiv.className = 'ai-bubble chat-bubble';
+            aiMsgDiv.innerHTML = `<div class="thought-process" id="current-thought">Analyzing requirements...</div><div id="status">Generating code...</div>`;
+            chatBox.appendChild(aiMsgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // Step 1: Thinking simulation
+            const thoughts = [
+                "Thinking: User wants a " + text,
+                "Thinking: Choosing a clean white aesthetic for the UI...",
+                "Thinking: Structuring HTML with Tailwind CSS for responsiveness...",
+                "Thinking: Adding interactivity with Vanilla JavaScript..."
+            ];
+
+            const thoughtDiv = document.getElementById('current-thought');
+            for (let thought of thoughts) {
+                thoughtDiv.innerText = thought;
+                await new Promise(r => setTimeout(r, 800));
+            }
+
+            // Step 2: Generate Dummy/Mock Code (In a real app, you'd fetch from your API here)
+            currentCode = generateMockCode(text);
+            updatePreview(currentCode);
+            
+            document.getElementById('status').innerHTML = `I've built your ${text}. Check the preview! <div class="code-block">View code in Copy button</div>`;
+            
+            // Save to History
+            saveToHistory(text, currentCode);
+        }
+
+        function addMessage(text, role) {
+            const chatBox = document.getElementById('chat-messages');
+            const div = document.createElement('div');
+            div.className = `${role}-bubble chat-bubble`;
+            div.innerText = text;
+            chatBox.appendChild(div);
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        function updatePreview(code) {
+            const iframe = document.getElementById('preview-iframe');
+            iframe.srcdoc = code;
+        }
+
+        function generateMockCode(prompt) {
+            // This is a template. In a real scenario, this comes from the LLM.
+            return `
+<!DOCTYPE html>
+<html>
+<head>
+    <script src="https://cdn.tailwindcss.com"><\/script>
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;700&display=swap" rel="stylesheet">
+    <style>body { font-family: 'Plus Jakarta Sans', sans-serif; }</style>
+</head>
+<body class="bg-white text-gray-900 min-h-screen flex flex-col items-center justify-center p-10">
+    <nav class="fixed top-0 w-full p-6 flex justify-between items-center max-w-6xl">
+        <div class="font-bold text-xl">BRAND</div>
+        <div class="space-x-6 text-sm"><a>Work</a><a>About</a><a>Contact</a></div>
+    </nav>
+    <h1 class="text-6xl font-bold text-center tracking-tighter mb-4">${prompt}</h1>
+    <p class="text-gray-500 text-lg mb-8 text-center max-w-md">Generated by AI Builder. A clean, modern approach to minimalist design.</p>
+    <button class="bg-black text-white px-8 py-3 rounded-full hover:opacity-80 transition">Get Started</button>
+</body>
+</html>`;
+        }
+
+        function saveToHistory(prompt, code) {
+            const item = { id: Date.now(), title: prompt.substring(0, 20) + '...', code: code };
+            history.unshift(item);
+            localStorage.setItem('builder_history', JSON.stringify(history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('history-list');
+            list.innerHTML = history.map(item => `
+                <div onclick="loadProject(${item.id})" class="p-2 text-sm hover:bg-gray-100 rounded-md cursor-pointer flex items-center gap-2 overflow-hidden">
+                    <i class="fa-regular fa-file-code text-gray-400"></i>
+                    <span class="truncate text-gray-700">${item.title}</span>
+                </div>
+            `).join('');
+        }
+
+        function loadProject(id) {
+            const item = history.find(h => h.id === id);
+            if (item) {
+                currentCode = item.code;
+                updatePreview(currentCode);
+                addMessage(`Loaded: ${item.title}`, 'ai');
+            }
+        }
+
+        function newProject() {
+            currentCode = "";
+            updatePreview("");
+            document.getElementById('chat-messages').innerHTML = '<div class="ai-bubble chat-bubble">Started a fresh project! What should we build?</div>';
+        }
+
+        function copyCode() {
+            if (!currentCode) return alert("No code generated yet!");
+            navigator.clipboard.writeText(currentCode);
+            alert("Code copied to clipboard!");
+        }
+    </script>
+</body>
+</html>
